@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
-import sqlite3
+
+from db_config import get_conn
 
 report_bp = Blueprint("report", __name__)
 
@@ -10,7 +11,7 @@ def monthly_report():
     if not user_id or not month:
         return jsonify({"code":400, "msg":"缺少user_id或month"}),400
 
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     # 当月总额、笔数
     cur.execute('''
