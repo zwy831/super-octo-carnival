@@ -1,8 +1,7 @@
-import sqlite3
+from db_config import get_conn, DB_PATH
 
 def init_database():
-    conn = sqlite3.connect("consume.db")
-    conn.execute("PRAGMA foreign_keys = ON;")
+    conn = get_conn()
     cur = conn.cursor()
 
     cur.execute('''
@@ -31,6 +30,7 @@ def init_database():
     conn.commit()
     conn.close()
     print("✅ 数据库和数据表创建成功！")
+    print("   位置：", DB_PATH)
 
 
 # 这一行很关键！用来运行函数
