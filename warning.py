@@ -1,5 +1,7 @@
 from flask import Blueprint, request, jsonify
-import sqlite3
+import calendar
+
+from db_config import get_conn
 
 warning_bp = Blueprint("warning", __name__)
 
@@ -12,7 +14,7 @@ def risk_calc():
     if not user_id or not month:
         return jsonify({"code":400, "msg":"缺少user_id或month"}),400
 
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     # 当月全部账单
     cur.execute('''
@@ -64,21 +66,40 @@ def predict_budget():
     if not user_id or not month:
         return jsonify({"code":400, "msg":"缺少user_id或month"}),400
 
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
+
+    # 当月总花销、总笔数
     cur.execute('''
-        SELECT SUM(amount), COUNT(id), strftime('%d', consume_time)
+        SELECT SUM(amount), COUNT(id)
         FROM consume
         WHERE user_id=? AND strftime('%Y-%m', consume_time)=?
     ''', (user_id, month))
     row = cur.fetchone()
+    sum_now = row[0] if row[0] else 0
+    cnt_now = row[1] if row[1] else 0
+
+    # 当月最后一天有记账的日期（用来推算日均）
+    # 注意：这里必须单独查，不能和 SUM() 混在一条 SQL 里，
+    # 否则 SQLite 会随机取某一行的日期，算出来的预测值是错的
+    cur.execute('''
+        SELECT MAX(strftime('%d', consume_time))
+        FROM consume
+        WHERE user_id=? AND strftime('%Y-%m', consume_time)=?
+    ''', (user_id, month))
+    d = cur.fetchone()[0]
     conn.close()
 
-    sum_now = row[0] if row[0] else 0
-    day_now = int(row[2]) if row[2] else 1
-    day_total = 30
-    # 按日均推算整月
-    if day_now == 0:
+    day_now = int(d) if d else 0
+
+    # 当月实际天数（2 月 28/29 天、31 天的月份都要对）
+    try:
+        year, mon = map(int, month.split("-"))
+        day_total = calendar.monthrange(year, mon)[1]
+    except Exception:
+        day_total = 30
+
+    if day_now <= 0:
         predict = sum_now
     else:
         predict = sum_now / day_now * day_total
@@ -87,6 +108,9 @@ def predict_budget():
     return jsonify({
         "code":200,
         "spent": sum_now,
+        "count": cnt_now,
+        "day_now": day_now,
+        "day_total": day_total,
         "predict_total": round(predict,2),
         "budget": budget,
         "is_over": over
