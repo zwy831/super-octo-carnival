@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
-import sqlite3
+
+from db_config import get_conn
 
 analysis_bp = Blueprint("analysis", __name__)
 
@@ -9,7 +10,7 @@ def category_stat():
     user_id = request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"code":400, "msg":"缺少user_id"}),400
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute('''
         SELECT category, SUM(amount)
@@ -28,7 +29,7 @@ def platform_stat():
     user_id = request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"code":400, "msg":"缺少user_id"}),400
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute('''
         SELECT platform, SUM(amount)
@@ -47,7 +48,7 @@ def date_stat():
     user_id = request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"code":400, "msg":"缺少user_id"}),400
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute('''
         SELECT DATE(consume_time), SUM(amount)
@@ -68,7 +69,7 @@ def small_freq_stat():
     threshold = request.args.get("threshold", 50, type=float)
     if not user_id:
         return jsonify({"code":400, "msg":"缺少user_id"}),400
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute('''
         SELECT id, amount, category, consume_time
