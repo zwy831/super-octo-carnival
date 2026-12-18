@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
-import sqlite3
+
+from db_config import get_conn
 
 consume_bp = Blueprint("consume", __name__)
 
@@ -18,7 +19,7 @@ def add_consume():
     if not all([user_id, amount, category, platform, consume_time, mood]):
         return jsonify({"code":400, "msg":"参数不全"}), 400
 
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute('''
     INSERT INTO consume (user_id, amount, category, platform, consume_time, mood, remark)
@@ -35,7 +36,7 @@ def list_consume():
     user_id = request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"code":400, "msg":"缺少user_id"}),400
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute('''
     SELECT id, amount, category, platform, consume_time, mood, remark
@@ -68,7 +69,7 @@ def update_consume(cid):
     mood = data.get("mood")
     remark = data.get("remark", "")
 
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute('''
     UPDATE consume
@@ -82,7 +83,7 @@ def update_consume(cid):
 # 删除账单
 @consume_bp.route("/delete/<int:cid>", methods=["DELETE"])
 def delete_consume(cid):
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute("DELETE FROM consume WHERE id=?", (cid,))
     conn.commit()
@@ -95,7 +96,7 @@ def summary():
     user_id = request.args.get("user_id", type=int)
     if not user_id:
         return jsonify({"code":400, "msg":"缺少user_id"}),400
-    conn = sqlite3.connect("consume.db")
+    conn = get_conn()
     cur = conn.cursor()
     cur.execute('''
     SELECT SUM(amount), COUNT(id) FROM consume WHERE user_id = ?
